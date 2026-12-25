@@ -1,0 +1,40 @@
+from fastapi.testclient import TestClient
+from main import app
+
+client = TestClient(app)
+
+
+def test_health():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ok"
+
+
+def test_metrics():
+    res = client.get("/metrics")
+    assert res.status_code == 200
+    assert "http_requests_total" in res.text
+
+
+def test_list_products():
+    res = client.get("/api/products")
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+    assert len(res.json()) >= 1
+
+
+def test_register_and_login():
+    user = {"username": "devops_user", "password": "StrongPassword123"}
+    reg = client.post("/api/users", json=user)
+    assert reg.status_code == 201
+
+    dup = client.post("/api/users", json=user)
+    assert dup.status_code == 409
+
+    ok_login = client.post("/api/login", json=user)
+    assert ok_login.status_code == 200
+
+    bad_login = client.post(
+        "/api/login", json={"username": "devops_user", "password": "WrongPassword"}
+    )
+    assert bad_login.status_code == 401
